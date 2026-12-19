@@ -1,26 +1,52 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-brand: #F26B1D;
+  --color-brand-ink: #B93D0A;
+  --color-brand-soft: #FDE9DC;
+  --color-teal: #1F6F78;
+  --color-deep: #123A40;
+  --color-owed: #17703A;
+  --color-owe: #B4233F;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #FBF7F2;
+  --card: #FFFFFF;
+  --ink: #1F1A17;
+  --muted: #6B625C;
+  --line: #E9DFD4;
+  --chip: #F3ECE4;
+}
+.dark {
+  --bg: #121212;
+  --card: #1C1B1A;
+  --ink: #F4EFEA;
+  --muted: #A69D96;
+  --line: #2E2B29;
+  --chip: #262422;
+  --color-owed: #4ADE80;
+  --color-owe: #FB7185;
+  --color-brand-soft: #3A2216;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-chip: var(--chip);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+html, body { background: var(--bg); color: var(--ink); }
+body { font-feature-settings: "tnum" 1; -webkit-tap-highlight-color: transparent; }
+.tabular { font-variant-numeric: tabular-nums; }
+.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+@keyframes pop { 0% { transform: scale(.9); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+.pop { animation: pop .18s ease-out; }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(242,107,29,.5) } 100% { box-shadow: 0 0 0 22px rgba(242,107,29,0) } }
+.recording { animation: pulse-ring 1.1s infinite; }
