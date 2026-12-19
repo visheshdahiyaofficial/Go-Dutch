@@ -17,9 +17,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     latest = row?.at.toISOString() ?? null;
   }
   return (
-    <>
-      <main className="flex flex-1 flex-col pb-20">{children}</main>
+    <div className="lg:pl-64">
+      <div className="mx-auto flex min-h-dvh w-full max-w-(--col) flex-col">
+        <main className="flex flex-1 flex-col pb-24 lg:pb-12">{children}</main>
+      </div>
       <TabBar latest={latest} />
-    </>
+    </div>
   );
 }

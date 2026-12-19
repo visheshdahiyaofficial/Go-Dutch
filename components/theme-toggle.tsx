@@ -1,17 +1,21 @@
 "use client";
-import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
+import { Monitor, Moon, Sun } from "lucide-react";
+import { Segmented, useMounted } from "./motion";
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => setMounted(true), []);
+  const mounted = useMounted();
   return (
-    <div className="grid grid-cols-3 gap-1 rounded-2xl bg-chip p-1 text-sm font-semibold">
-      {(["light", "dark", "system"] as const).map((t) => (
-        <button key={t} onClick={() => setTheme(t)} className={`rounded-xl py-2 capitalize ${mounted && theme === t ? "bg-card shadow-sm" : "text-muted"}`}>{t}</button>
-      ))}
-    </div>
+    <Segmented
+      label="Theme"
+      value={mounted ? ((theme as "light" | "dark" | "system") ?? "system") : "system"}
+      onChange={setTheme}
+      options={[
+        { value: "light", label: <span className="flex items-center justify-center gap-1.5"><Sun size={15} /> Light</span> },
+        { value: "dark", label: <span className="flex items-center justify-center gap-1.5"><Moon size={15} /> Dark</span> },
+        { value: "system", label: <span className="flex items-center justify-center gap-1.5"><Monitor size={15} /> Auto</span> },
+      ]}
+    />
   );
 }

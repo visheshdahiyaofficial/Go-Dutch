@@ -1,16 +1,15 @@
 import { redirect } from "next/navigation";
 import { getSession, googleEnabled } from "@/lib/auth";
 import { SignupForm } from "@/components/auth-forms";
-import { PageHeader } from "@/components/ui";
+import { AuthShell } from "@/components/auth-shell";
 
 export default async function Signup({ searchParams }: PageProps<"/signup">) {
   const sp = await searchParams;
   const next = typeof sp.next === "string" && sp.next.startsWith("/") ? sp.next : "/groups";
   if (await getSession()) redirect(next);
   return (
-    <>
-      <PageHeader title="Create your account" back="/" />
-      <main className="p-5"><SignupForm next={next} google={googleEnabled} /></main>
-    </>
+    <AuthShell title="Create your account" subtitle="Split bills with friends by who ate what. Free." back="/">
+      <SignupForm next={next} google={googleEnabled} />
+    </AuthShell>
   );
 }

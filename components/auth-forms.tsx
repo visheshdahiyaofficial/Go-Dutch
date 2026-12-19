@@ -5,6 +5,14 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { Button, Input } from "./ui";
 
+function Divider() {
+  return (
+    <div className="flex items-center gap-3 text-xs text-muted" role="separator">
+      <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
+    </div>
+  );
+}
+
 function GoogleButton({ next }: { next: string }) {
   return (
     <Button variant="secondary" size="lg" className="w-full" onClick={() => authClient.signIn.social({ provider: "google", callbackURL: `/onboarding?next=${encodeURIComponent(next)}` })}>
@@ -33,16 +41,16 @@ export function LoginForm({ next, google }: { next: string; google: boolean }) {
     router.refresh();
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {google && <GoogleButton next={next} />}
-      {google && <p className="text-center text-xs font-semibold uppercase tracking-wide text-muted">or</p>}
-      <form onSubmit={submit} className="flex flex-col gap-3">
+      {google && <Divider />}
+      <form onSubmit={submit} className="flex flex-col gap-4">
         <Input label="Username or email" value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" autoCapitalize="none" required />
         <Input label="Password" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required />
-        {err && <p className="text-sm text-owe">{err}</p>}
-        <Button size="lg" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+        {err && <p role="alert" className="text-sm text-owe">{err}</p>}
+        <Button size="lg" loading={busy} className="mt-2">{busy ? "Signing in…" : "Sign in"}</Button>
       </form>
-      <p className="text-center text-sm text-muted">New here? <Link href={`/signup?next=${encodeURIComponent(next)}`} className="font-semibold text-teal">Create an account</Link></p>
+      <p className="text-center text-sm text-muted">New here? <Link href={`/signup?next=${encodeURIComponent(next)}`} className="font-semibold text-ink underline underline-offset-4">Create an account</Link></p>
     </div>
   );
 }
@@ -66,18 +74,18 @@ export function SignupForm({ next, google }: { next: string; google: boolean }) 
   }
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {google && <GoogleButton next={next} />}
-      {google && <p className="text-center text-xs font-semibold uppercase tracking-wide text-muted">or</p>}
-      <form onSubmit={submit} className="flex flex-col gap-3">
+      {google && <Divider />}
+      <form onSubmit={submit} className="flex flex-col gap-4">
         <Input label="Your name" value={f.name} onChange={set("name")} autoComplete="name" required />
         <Input label="Username" value={f.username} onChange={set("username")} placeholder="@riya" autoCapitalize="none" autoComplete="username" required />
         <Input label="Email" type="email" value={f.email} onChange={set("email")} autoComplete="email" required />
         <Input label="Password (8+ characters)" type="password" value={f.password} onChange={set("password")} minLength={8} autoComplete="new-password" required />
-        {err && <p className="text-sm text-owe">{err}</p>}
-        <Button size="lg" disabled={busy}>{busy ? "Creating…" : "Create account"}</Button>
+        {err && <p role="alert" className="text-sm text-owe">{err}</p>}
+        <Button size="lg" loading={busy} className="mt-2">{busy ? "Creating…" : "Create account"}</Button>
       </form>
-      <p className="text-center text-sm text-muted">Have an account? <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-semibold text-teal">Sign in</Link></p>
+      <p className="text-center text-sm text-muted">Have an account? <Link href={`/login?next=${encodeURIComponent(next)}`} className="font-semibold text-ink underline underline-offset-4">Sign in</Link></p>
     </div>
   );
 }

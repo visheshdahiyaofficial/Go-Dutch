@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { ScanLine } from "lucide-react";
+import { BellRing, Check, ReceiptText, Repeat } from "lucide-react";
 import { db, schema } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { assertMember } from "@/app/actions/groups";
@@ -10,7 +10,8 @@ import { simplifyDebts } from "@/lib/split/simplify";
 import { formatMoney } from "@/lib/money";
 import { categoryEmoji } from "@/lib/categories";
 import { whatsappLink } from "@/lib/upi";
-import { Avatar, Card, LinkButton, PageHeader } from "@/components/ui";
+import { Avatar, Empty, Hero, List, Money, PageHeader, SectionTitle, buttonClass, rowClass } from "@/components/ui";
+import { AnimatedMoney } from "@/components/motion";
 import { GroupActions } from "@/components/group-actions";
 import { StopRecurring } from "@/components/stop-recurring";
 
@@ -51,105 +52,144 @@ export default async function GroupPage({ params }: PageProps<"/groups/[id]">) {
 
   return (
     <>
-      <PageHeader title={`${group.emoji ?? ""} ${group.name}`} back="/groups" />
-      <div className="flex flex-col gap-4 p-4">
-        <Card className="bg-deep text-white !border-deep">
-          <p className="text-sm text-white/70">Your balance</p>
-          <p className="text-2xl font-extrabold">{myBal === 0 ? "Settled up" : myBal > 0 ? `You get back ${formatMoney(myBal)}` : `You owe ${formatMoney(-myBal)}`}</p>
-        </Card>
-        <div className="grid grid-cols-2 gap-2">
-          <LinkButton href={`/split/new?group=${id}`}><ScanLine size={18} /> Scan a bill</LinkButton>
-          <GroupActions
-            groupId={id}
-            meId={me.id}
-            members={members.map((m) => ({ id: m.id, name: m.name, upiId: m.upiId }))}
-            transfers={transfers}
-            invitePath={invite}
-            groupName={group.name}
-          />
-        </div>
+      <PageHeader
+        title={
+          <span className="flex items-center gap-2">
+            <span aria-hidden>{group.emoji ?? "🍽️"}</span>
+            {group.name}
+          </span>
+        }
+        back="/groups"
+      />
+      <div className="flex flex-col gap-7 p-4">
+        <Hero label={myBal === 0 ? "Your balance" : myBal > 0 ? "You get back" : "You owe"} sub={`${members.length} people · ${expenses.length} ${expenses.length === 1 ? "entry" : "entries"}`}>
+          {myBal === 0 ? <span>Settled up</span> : <AnimatedMoney value={Math.abs(myBal)} className={myBal > 0 ? "text-owed" : "text-owe"} />}
+        </Hero>
+        <GroupActions
+          groupId={id}
+          meId={me.id}
+          members={members.map((m) => ({ id: m.id, name: m.name, upiId: m.upiId }))}
+          transfers={transfers}
+          invitePath={invite}
+          groupName={group.name}
+          scanHref={`/split/new?group=${id}`}
+        />
 
-        <section className="flex flex-col gap-2">
-          <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-muted">Balances{group.simplifyDebts ? " (simplified)" : ""}</h2>
-          {transfers.length === 0 && <p className="px-1 text-sm text-muted">Everyone is settled up.</p>}
-          {transfers.map((t) => {
-            const debtor = members.find((m) => m.id === t.from)!;
-            const creditor = members.find((m) => m.id === t.to)!;
-            const phone = debtor.userId ? phoneOf.get(debtor.userId) : null;
-            const text = `Hi ${debtor.name}! Gentle reminder from Go Dutch: you owe ${creditor.name} ${formatMoney(t.amount)} for “${group.name}”.${creditor.upiId ? ` UPI: ${creditor.upiId}` : ""}`;
-            return (
-              <Card key={`${t.from}-${t.to}`} className="flex items-center gap-3 !p-3">
-                <Avatar name={debtor.name} size={34} />
-                <p className="flex-1 text-sm">
-                  <b>{debtor.id === me.id ? "You" : debtor.name}</b> {debtor.id === me.id ? "owe" : "owes"} <b>{creditor.id === me.id ? "you" : creditor.name}</b>{" "}
-                  <span className={`font-bold tabular ${creditor.id === me.id ? "text-owed" : debtor.id === me.id ? "text-owe" : ""}`}>{formatMoney(t.amount)}</span>
-                </p>
-                {creditor.id === me.id && (
-                  <a href={whatsappLink(text, phone)} target="_blank" rel="noreferrer" className="rounded-xl bg-[#25D366]/15 px-2 py-1 text-xs font-bold text-[#128C7E]">Remind</a>
-                )}
-              </Card>
-            );
-          })}
+        <section className="flex flex-col gap-2.5">
+          <SectionTitle>Balances{group.simplifyDebts ? " · fewest payments" : ""}</SectionTitle>
+          {transfers.length === 0 ? (
+            <List>
+              <p className="flex items-center gap-2 px-4 py-3.5 text-sm text-muted">
+                <Check size={16} className="text-owed" /> Everyone is settled up.
+              </p>
+            </List>
+          ) : (
+            <List>
+              {transfers.map((t) => {
+                const debtor = members.find((m) => m.id === t.from)!;
+                const creditor = members.find((m) => m.id === t.to)!;
+                const phone = debtor.userId ? phoneOf.get(debtor.userId) : null;
+                const text = `Hi ${debtor.name}! Gentle reminder from Go Dutch: you owe ${creditor.name} ${formatMoney(t.amount)} for “${group.name}”.${creditor.upiId ? ` UPI: ${creditor.upiId}` : ""}`;
+                const toMe = creditor.id === me.id;
+                const fromMe = debtor.id === me.id;
+                return (
+                  <div key={`${t.from}-${t.to}`} className="flex items-center gap-3 px-4 py-3">
+                    <span className="flex items-center">
+                      <Avatar name={debtor.name} size={32} className="ring-2 ring-card" />
+                      <Avatar name={creditor.name} size={22} className="-ml-2.5 mt-4 ring-2 ring-card" />
+                    </span>
+                    <p className="min-w-0 flex-1 text-sm leading-snug">
+                      <span className="font-medium">{fromMe ? "You" : debtor.name}</span> <span className="text-muted">{fromMe ? "owe" : "owes"}</span> <span className="font-medium">{toMe ? "you" : creditor.name}</span>
+                      <br />
+                      <Money amount={t.amount} className={`font-semibold ${toMe ? "text-owed" : fromMe ? "text-owe" : ""}`} />
+                    </p>
+                    {toMe && (
+                      <a href={whatsappLink(text, phone)} target="_blank" rel="noreferrer" className={buttonClass("soft", "sm")}>
+                        <BellRing size={14} /> Remind
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </List>
+          )}
         </section>
 
         {recurring.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-muted">Repeating</h2>
-            {recurring.map((r) => {
-              const t = r.template as { description: string; amount: string };
-              return (
-                <Card key={r.id} className="flex items-center gap-3 !p-3">
-                  <span className="text-lg">🔁</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{t.description}</p>
-                    <p className="text-xs text-muted">
-                      {formatMoney(Math.round(parseFloat(t.amount) * 100))} {r.frequency === "weekly" ? "every week" : "every month"} · next {r.nextRun.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
-                    </p>
+          <section className="flex flex-col gap-2.5">
+            <SectionTitle>Repeating</SectionTitle>
+            <List>
+              {recurring.map((r) => {
+                const t = r.template as { description: string; amount: string };
+                return (
+                  <div key={r.id} className="flex items-center gap-3 px-4 py-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-chip text-muted">
+                      <Repeat size={18} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{t.description}</p>
+                      <p className="text-xs text-muted">
+                        {formatMoney(Math.round(parseFloat(t.amount) * 100))} {r.frequency === "weekly" ? "every week" : "every month"} · next {r.nextRun.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
+                      </p>
+                    </div>
+                    <StopRecurring id={r.id} />
                   </div>
-                  <StopRecurring id={r.id} />
-                </Card>
-              );
-            })}
+                );
+              })}
+            </List>
           </section>
         )}
 
-        <section className="flex flex-col gap-2">
-          <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-muted">Members</h2>
-          <div className="flex flex-wrap gap-2">
+        <section className="flex flex-col gap-2.5">
+          <SectionTitle>Members</SectionTitle>
+          <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-5 pb-1">
             {members.map((m) => (
-              <span key={m.id} className="flex items-center gap-1.5 rounded-full border border-line bg-card py-1 pl-1 pr-3 text-sm font-semibold">
-                <Avatar name={m.name} size={24} /> {m.name}{!m.userId && <span className="text-xs font-normal text-muted">(invited)</span>}
-              </span>
+              <div key={m.id} className="flex w-14 shrink-0 flex-col items-center gap-1.5 text-center">
+                <Avatar name={m.name} size={44} />
+                <span className="w-full truncate text-xs font-medium">{m.id === me.id ? "You" : m.name}</span>
+                {!m.userId && <span className="-mt-1 text-[10px] text-muted">invited</span>}
+              </div>
             ))}
           </div>
         </section>
 
         {[...byMonth.entries()].map(([month, list]) => (
-          <section key={month} className="flex flex-col gap-2">
-            <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-muted">{month}</h2>
-            {list.map((e) => {
-              const mine = myShare.get(e.id) ?? 0;
-              return (
-                <Link key={e.id} href={`/expenses/${e.id}`}>
-                  <Card className="flex items-center gap-3 !p-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-chip text-lg">{e.kind === "settlement" ? "💸" : categoryEmoji(e.category)}</span>
+          <section key={month} className="flex flex-col gap-2.5">
+            <SectionTitle>{month}</SectionTitle>
+            <List>
+              {list.map((e) => {
+                const mine = myShare.get(e.id) ?? 0;
+                return (
+                  <Link key={e.id} href={`/expenses/${e.id}`} className={rowClass}>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-chip text-lg">{e.kind === "settlement" ? "💸" : categoryEmoji(e.category)}</span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{e.description}{e.status === "pending" && <span className="ml-1 text-xs text-brand-ink">pending</span>}</p>
-                      <p className="text-xs text-muted">{e.date.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })} · {formatMoney(e.amount)}</p>
+                      <p className="truncate font-medium">
+                        {e.description}
+                        {e.status === "pending" && <span className="ml-1.5 rounded bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand-ink">pending</span>}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {e.date.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })} · {formatMoney(e.amount)}
+                      </p>
                     </div>
                     {e.kind !== "settlement" && (
-                      <span className={`text-sm font-bold tabular ${mine > 0 ? "text-owed" : mine < 0 ? "text-owe" : "text-muted"}`}>
+                      <span className={`shrink-0 text-sm font-semibold tabular ${mine > 0 ? "text-owed" : mine < 0 ? "text-owe" : "font-normal text-muted"}`}>
                         {mine === 0 ? "not involved" : `${mine > 0 ? "+" : "−"}${formatMoney(Math.abs(mine))}`}
                       </span>
                     )}
-                  </Card>
-                </Link>
-              );
-            })}
+                  </Link>
+                );
+              })}
+            </List>
           </section>
         ))}
-        {expenses.length === 0 && <p className="px-1 text-sm text-muted">No expenses yet. Scan a bill or add one.</p>}
-        <p className="px-1 text-xs text-muted">Signed in as @{u.username}. {nameOf(me.id)} in this group.</p>
+        {expenses.length === 0 && (
+          <Empty icon={<ReceiptText size={24} />} title="No expenses yet">
+            Scan a bill or add an expense. Everyone&apos;s balance updates as you go.
+          </Empty>
+        )}
+        <p className="px-1 text-xs text-muted">
+          Signed in as @{u.username}. {nameOf(me.id)} in this group.
+        </p>
       </div>
     </>
   );
