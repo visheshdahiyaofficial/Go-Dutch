@@ -30,7 +30,10 @@ An equal split of the sample lunch (₹1,157) would make one friend quietly over
 - Manual expenses split equally, by exact amounts, percentages or shares; automatic categories.
 - Simplified debts (fewest payments), settle up by UPI or cash with the payee confirming receipt.
 - Friends tab with per-friend balances, WhatsApp payment reminders.
-- Activity feed (all / bills / payments), comments on expenses.
+- Recurring expenses (weekly / monthly) added automatically by a daily Vercel Cron job.
+- Activity feed (all / bills / payments) with an unread dot, comments on expenses.
+- Spending insights (your share by category and by month) and a receipt vault you can search by restaurant or dish.
+- Import members from phone contacts (Chrome on Android; hidden elsewhere).
 - Username + password sign-up and Google sign-in, profile with phone and UPI ID.
 - Installable PWA, phone-first layout, dark mode.
 
@@ -46,7 +49,7 @@ The $2 API key has to last for many evaluations, so the code does the work and t
 | Cache | Same photo or same leftover phrases → saved answer, $0 |
 | Test mode | `AI_MODE=mock` (or no key) uses saved answers, $0 |
 
-Typical cost with Claude Haiku 5.5 ($0.10 / $0.50 per million tokens): about $0.001 per AI bill read and $0.0004 per voice fallback. The account page shows spend so far.
+Measured with Claude Haiku 5.5 ($0.10 / $0.50 per million tokens): **$0.0004 per AI bill read** (1,952 in / 434 out tokens, every line and tax read correctly) and **$0.0001 per voice fallback**. The account page shows spend so far; `npm run ai:usage` prints it from the database.
 
 ## Stack
 
@@ -61,11 +64,15 @@ git clone https://github.com/visheshdahiyaofficial/Go-Dutch && cd Go-Dutch
 npm install
 # .env.local: DATABASE_URL (Neon/Postgres)
 # .env.development.local: BETTER_AUTH_SECRET, BETTER_AUTH_URL=http://localhost:3000,
-#   optional ANTHROPIC_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, AI_MODE=mock
+#   optional ANTHROPIC_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CRON_SECRET, AI_MODE=mock
 npm run db:push     # create tables
 npm run dev
 npm test            # split engine, bill parser, voice parser
 ```
+
+## Not built yet
+
+Web push notifications, trip mode with multiple currencies, and an edit history for expenses.
 
 ## Project layout
 
