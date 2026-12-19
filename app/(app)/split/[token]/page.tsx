@@ -4,6 +4,7 @@ import { listMyGroups } from "@/app/actions/groups";
 import { getSession } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { SplitFlow } from "@/components/split-flow";
+import { splitContacts } from "@/lib/contacts";
 
 export default async function SplitPage({ params, searchParams }: PageProps<"/split/[token]">) {
   const { token } = await params;
@@ -11,7 +12,7 @@ export default async function SplitPage({ params, searchParams }: PageProps<"/sp
   const state = await getBillState(token).catch(() => null);
   if (!state) notFound();
   const session = await getSession();
-  const groups = session ? await listMyGroups() : [];
+  const [groups, contacts] = session ? await Promise.all([listMyGroups(), splitContacts(session.user.id, state.groupId)]) : [[], []];
   const step = (["items", "people", "claims", "result"] as const).find((s) => s === sp.step) ?? "items";
   return (
     <>
@@ -22,6 +23,7 @@ export default async function SplitPage({ params, searchParams }: PageProps<"/sp
         note={typeof sp.note === "string" ? sp.note : null}
         signedIn={Boolean(session)}
         groups={groups.map((g) => ({ id: g.id, name: g.name }))}
+        contacts={contacts}
       />
     </>
   );

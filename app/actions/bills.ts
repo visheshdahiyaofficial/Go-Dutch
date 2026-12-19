@@ -80,15 +80,20 @@ export async function createBill(input: { bill: Bill; ocrSource: string; imageHa
 
 export async function saveBill(
   token: string,
-  patch: Partial<Pick<BillState, "bill" | "participants" | "payers" | "tip" | "groupId">>,
+  patch: Partial<Pick<BillState, "bill" | "participants" | "payers" | "tip" | "groupId">> & { removed?: string[] },
 ): Promise<BillState> {
   const row = await load(token);
   if (row.status === "final") throw new Error("This split is already saved.");
   const update: Partial<Row> = { updatedAt: new Date() };
   if (patch.bill) update.bill = patch.bill;
   if (patch.participants) {
-    update.participants = patch.participants;
-    const ids = new Set(patch.participants.map((p) => p.id));
+    // Someone may have joined from their phone (QR) after the host's screen last refreshed:
+    // keep them unless the host removed them on purpose.
+    const sent = new Set(patch.participants.map((p) => p.id));
+    const removed = new Set(patch.removed ?? []);
+    const late = (row.participants as BillParticipant[]).filter((p) => !sent.has(p.id) && !removed.has(p.id));
+    update.participants = [...patch.participants, ...late];
+    const ids = new Set((update.participants as BillParticipant[]).map((p) => p.id));
     update.claims = (row.claims as TaggedClaim[]).filter((c) => ids.has(c.participantId) && ids.has(c.by));
   }
   if (patch.payers) update.payers = patch.payers;

@@ -7,6 +7,7 @@ import QRCode from "qrcode";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, ArrowRight, Check, ChevronDown, Copy, Info, Plus, QrCode, ScanText, Sparkles, Trash2, X } from "lucide-react";
 import type { BillParticipant, BillState } from "@/lib/bill-state";
+import type { Contact } from "@/lib/contacts";
 import type { Bill, BillCharge, BillItem, ItemCategory, Scope } from "@/lib/split/types";
 import { billTotal, computeSplit, equalSplit, reconciles } from "@/lib/split/engine";
 import { simplifyDebts } from "@/lib/split/simplify";
@@ -64,12 +65,14 @@ export function SplitFlow({
   note,
   signedIn,
   groups,
+  contacts = [],
 }: {
   initial: BillState;
   initialStep: Step;
   note?: string | null;
   signedIn: boolean;
   groups: { id: string; name: string }[];
+  contacts?: Contact[];
 }) {
   const token = initial.token;
   const { data, mutate } = useSWR<BillState>(`/api/bills/${token}`, fetcher, { fallbackData: initial, refreshInterval: 2000 });
@@ -120,6 +123,8 @@ export function SplitFlow({
             {step === "people" && (
               <PeopleStep
                 state={state}
+                contacts={contacts}
+                groupName={groups.find((g) => g.id === state.groupId)?.name}
                 onSaved={(s) => {
                   mutate(s, false);
                   go("claims");
@@ -419,23 +424,120 @@ function ItemsStep({ state, note, onSaved }: { state: BillState; note?: string |
 
 /* ---------------- Step 2: people, payers, tip ---------------- */
 
-function PeopleStep({ state, onSaved }: { state: BillState; onSaved: (s: BillState) => void }) {
+function firstName(name: string) {
+  return name.trim().split(/\s+/)[0] || name;
+}
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** QR + link for friends to join this split on their own phone, with a live row of who's in. */
+function JoinQrSheet({ open, onClose, token, people }: { open: boolean; onClose: () => void; token: string; people: BillParticipant[] }) {
+  const [qr, setQr] = useState<string | null>(null);
+  const joinUrl = typeof window !== "undefined" ? `${window.location.origin}/s/${token}` : "";
+  useEffect(() => {
+    if (open && !qr && joinUrl) QRCode.toDataURL(joinUrl, { margin: 1, width: 360 }).then(setQr);
+  }, [open, qr, joinUrl]);
+  return (
+    <Sheet open={open} onClose={onClose} title="Join on your own phone">
+      <div className="flex flex-col items-center gap-4 text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {qr ? <img src={qr} alt="QR code to join this split" className="aspect-square w-60 rounded-2xl bg-white p-3 shadow-card" /> : <Skeleton className="aspect-square w-60 rounded-2xl" />}
+        <p className="max-w-xs text-sm text-muted">Friends scan this, type their name and say what they had. No account or app needed.</p>
+        <div aria-live="polite" className="flex flex-col items-center gap-2">
+          <div className="flex items-center -space-x-2">
+            <AnimatePresence initial={false}>
+              {people.map((p) => (
+                <motion.span key={p.id} layout initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0, opacity: 0 }} transition={{ type: "spring", stiffness: 520, damping: 26 }} title={p.name}>
+                  <Avatar name={p.name} size={30} className="ring-2 ring-card" />
+                </motion.span>
+              ))}
+            </AnimatePresence>
+          </div>
+          <p className="text-xs text-muted">
+            {people.length} {people.length === 1 ? "person" : "people"} in so far · updates live
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          className="w-full"
+          onClick={() =>
+            navigator.clipboard
+              ?.writeText(joinUrl)
+              .then(() => toast("Join link copied"))
+              .catch(() => toast("Couldn't copy the link", "warn"))
+          }
+        >
+          <Copy size={16} /> Copy link
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+function PeopleStep({ state, contacts, groupName, onSaved }: { state: BillState; contacts: Contact[]; groupName?: string; onSaved: (s: BillState) => void }) {
   const [people, setPeople] = useState<BillParticipant[]>(state.participants);
+  const [removed, setRemoved] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [multi, setMulti] = useState(Object.keys(state.payers).length > 1);
   const [payer, setPayer] = useState<string>(Object.keys(state.payers)[0] ?? state.participants[0]?.id);
   const [payers, setPayers] = useState<Record<string, number>>(state.payers);
   const [tip, setTip] = useState(state.tip);
+  const [qrOpen, setQrOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const total = billTotal(state.bill) + tip.amount;
   const assigned = people.reduce((a, p) => a + (payers[p.id] ?? 0), 0);
+  const hostId = people[0]?.id;
+
+  // Friends who join from their phone show up here live (the list polls every 2 s).
+  useEffect(() => {
+    const onServer = new Set(state.participants.map((p) => p.id));
+    const fresh = state.participants.filter((p) => !removed.includes(p.id) && !people.some((x) => x.id === p.id));
+    if (!fresh.length) return;
+    const next = [...people];
+    const remap: Record<string, string> = {};
+    for (const f of fresh) {
+      // The host typed the same name a moment ago: keep the person who joined, not a duplicate.
+      const i = next.findIndex((x) => !onServer.has(x.id) && sameName(x.name, f.name));
+      if (i >= 0) {
+        remap[next[i].id] = f.id;
+        next[i] = { ...f, upiId: f.upiId || next[i].upiId, userId: f.userId ?? next[i].userId };
+      } else next.push(f);
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPeople(next);
+    if (Object.keys(remap).length) {
+      setPayer((cur) => remap[cur] ?? cur);
+      setPayers((cur) => Object.fromEntries(Object.entries(cur).map(([k, v]) => [remap[k] ?? k, v])));
+    }
+    for (const f of fresh) toast(`${f.name} joined`);
+  }, [state.participants, people, removed]);
+
+  function addPerson(p: Omit<BillParticipant, "id">) {
+    setPeople((cur) => [...cur, { id: `p_${Math.random().toString(36).slice(2, 10)}`, ...p }]);
+  }
+
+  function removePerson(id: string) {
+    if (id === hostId) return;
+    setPeople((cur) => cur.filter((x) => x.id !== id));
+    if (state.participants.some((p) => p.id === id)) setRemoved((r) => [...r, id]);
+  }
 
   function add() {
     const n = name.trim();
     if (!n) return;
-    setPeople([...people, { id: `p_${Math.random().toString(36).slice(2, 10)}`, name: n, upiId: null }]);
+    addPerson({ name: n, upiId: null });
     setName("");
+  }
+
+  const inBill = (c: Contact) => people.find((p) => (c.userId ? p.userId === c.userId : sameName(p.name, c.name)));
+  function toggleContact(c: Contact) {
+    const existing = inBill(c);
+    if (existing) return removePerson(existing.id);
+    // Account holders are matched by account, so a short first name is safe; plain names must stay exact.
+    const short = firstName(c.name);
+    const label = c.userId && !people.some((p) => sameName(p.name, short)) ? short : c.name;
+    addPerson({ name: label, upiId: c.upiId, userId: c.userId });
   }
 
   async function save() {
@@ -446,18 +548,20 @@ function PeopleStep({ state, onSaved }: { state: BillState; onSaved: (s: BillSta
       const sum = Object.values(p).reduce((a, b) => a + b, 0);
       if (sum !== total) return setErr(`Payments add up to ${formatMoney(sum)}, but the bill is ${formatMoney(total)}.`);
     } else {
-      p = { [payer ?? people[0].id]: total };
+      p = { [payer && people.some((x) => x.id === payer) ? payer : people[0].id]: total };
     }
-    if (people.length < 2) return setErr("Add at least one more person.");
+    if (people.length < 2) return setErr("Add at least one more person, or let friends join with the QR code.");
     setSaving(true);
     try {
-      onSaved(await saveBill(state.token, { participants: people, payers: p, tip }));
+      onSaved(await saveBill(state.token, { participants: people, payers: p, tip, removed }));
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Couldn't save.");
     } finally {
       setSaving(false);
     }
   }
+
+  const fromGroup = contacts.some((c) => c.from === "group");
 
   return (
     <>
@@ -466,7 +570,7 @@ function PeopleStep({ state, onSaved }: { state: BillState; onSaved: (s: BillSta
           <SectionTitle>Who&apos;s splitting</SectionTitle>
           <List>
             <AnimatePresence initial={false}>
-              {people.map((p, i) => (
+              {people.map((p) => (
                 <motion.div key={p.id} {...rowMotion} className="overflow-hidden">
                   <div className="flex items-center gap-3 py-2.5 pl-4 pr-2">
                     <Avatar name={p.name || "?"} size={38} />
@@ -481,8 +585,8 @@ function PeopleStep({ state, onSaved }: { state: BillState; onSaved: (s: BillSta
                         className="field-quiet -ml-2 w-full px-2 py-0.5 text-sm text-muted"
                       />
                     </div>
-                    {i > 0 && (
-                      <button aria-label={`Remove ${p.name}`} onClick={() => setPeople(people.filter((x) => x.id !== p.id))} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted/70 transition-colors hover:bg-chip hover:text-owe">
+                    {p.id !== hostId && (
+                      <button aria-label={`Remove ${p.name}`} onClick={() => removePerson(p.id)} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted/70 transition-colors hover:bg-chip hover:text-owe">
                         <Trash2 size={16} />
                       </button>
                     )}
@@ -500,12 +604,59 @@ function PeopleStep({ state, onSaved }: { state: BillState; onSaved: (s: BillSta
               <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-dashed border-line text-muted">
                 <Plus size={16} />
               </span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Add someone" aria-label="Add a person" className="field-quiet -ml-2 min-w-0 flex-1 px-2 py-1.5" />
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Add someone by name" aria-label="Add a person" className="field-quiet -ml-2 min-w-0 flex-1 px-2 py-1.5" />
               <Button type="submit" size="sm" variant="soft" disabled={!name.trim()}>
                 Add
               </Button>
             </form>
           </List>
+
+          {contacts.length > 0 && (
+            <div className="mt-1.5 flex flex-col gap-2">
+              <p className="px-1 text-[13px] text-muted">{fromGroup && groupName ? `Tap to add from ${groupName} and your friends` : "Tap to add your friends"}</p>
+              <div role="group" aria-label="Add friends" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-0.5">
+                {contacts.map((c) => {
+                  const on = Boolean(inBill(c));
+                  return (
+                    <button
+                      key={c.key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleContact(c)}
+                      className={`flex shrink-0 items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-3 text-sm font-medium transition-[background-color,color,box-shadow,transform] duration-150 active:scale-95 ${on ? "bg-brand-soft text-brand-ink shadow-[0_0_0_1.5px_var(--brand)]" : "bg-card text-ink shadow-card hover:bg-chip"}`}
+                    >
+                      <span className="relative">
+                        <Avatar name={c.name} size={26} />
+                        <AnimatePresence>
+                          {on && (
+                            <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: "spring", stiffness: 700, damping: 26 }} className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-brand text-white ring-2 ring-card">
+                              <Check size={10} strokeWidth={4} />
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
+                      </span>
+                      {firstName(c.name)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setQrOpen(true)}
+            className="mt-1.5 flex w-full items-center gap-3 rounded-2xl bg-card p-3 pr-4 text-left shadow-card transition-[background-color,transform] duration-150 hover:bg-chip/60 active:scale-[0.99]"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary">
+              <QrCode size={20} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Let friends join from their phone</span>
+              <span className="block text-sm text-muted">They scan, type their name and pop up here</span>
+            </span>
+            <span className="shrink-0 text-sm font-semibold text-brand-ink">Show QR</span>
+          </button>
         </section>
 
         <section className="flex flex-col gap-2.5">
@@ -589,6 +740,8 @@ function PeopleStep({ state, onSaved }: { state: BillState; onSaved: (s: BillSta
         </section>
       </StepBody>
 
+      <JoinQrSheet open={qrOpen} onClose={() => setQrOpen(false)} token={state.token} people={people} />
+
       <ActionBar>
         <div className="mb-3 flex items-center justify-between text-sm">
           <span className="text-muted">
@@ -630,8 +783,6 @@ function ClaimsStep({ state, refresh, setLocal, onNext }: { state: BillState; re
   const [sharing, setSharing] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; tone: "ok" | "warn" } | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
-  const [qr, setQr] = useState<string | null>(null);
-  const joinUrl = typeof window !== "undefined" ? `${window.location.origin}/s/${state.token}` : "";
   const activePerson = state.participants.find((p) => p.id === active) ?? state.participants[0];
   const split = useMemo(() => computeSplit(state.bill, state.participants, state.claims, state.tip), [state]);
   const unclaimed = state.bill.items.filter((i) => !state.claims.some((c) => c.itemId === i.id));
@@ -662,11 +813,6 @@ function ClaimsStep({ state, refresh, setLocal, onNext }: { state: BillState; re
     },
     [activePerson, state.token, state.participants, state.transcripts, refresh],
   );
-
-  async function openQr() {
-    setQrOpen(true);
-    if (!qr) setQr(await QRCode.toDataURL(joinUrl, { margin: 1, width: 360 }));
-  }
 
   return (
     <>
@@ -722,7 +868,7 @@ function ClaimsStep({ state, refresh, setLocal, onNext }: { state: BillState; re
         <section className="flex flex-col gap-2.5">
           <SectionTitle
             action={
-              <button onClick={openQr} className="flex items-center gap-1.5 rounded-md text-[13px] font-medium text-brand-ink underline-offset-4 hover:underline">
+              <button onClick={() => setQrOpen(true)} className="flex items-center gap-1.5 rounded-md text-[13px] font-medium text-brand-ink underline-offset-4 hover:underline">
                 <QrCode size={15} /> Join on their phone
               </button>
             }
@@ -796,25 +942,7 @@ function ClaimsStep({ state, refresh, setLocal, onNext }: { state: BillState; re
         </section>
       </StepBody>
 
-      <Sheet open={qrOpen} onClose={() => setQrOpen(false)} title="Join on your own phone">
-        <div className="flex flex-col items-center gap-4 text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {qr ? <img src={qr} alt="QR code to join this split" className="aspect-square w-60 rounded-2xl bg-white p-3 shadow-card" /> : <Skeleton className="aspect-square w-60 rounded-2xl" />}
-          <p className="max-w-xs text-sm text-muted">Friends scan this, add their name and say what they had. No account needed.</p>
-          <Button
-            variant="secondary"
-            className="w-full"
-            onClick={() =>
-              navigator.clipboard
-                ?.writeText(joinUrl)
-                .then(() => toast("Join link copied"))
-                .catch(() => toast("Couldn't copy the link", "warn"))
-            }
-          >
-            <Copy size={16} /> Copy link
-          </Button>
-        </div>
-      </Sheet>
+      <JoinQrSheet open={qrOpen} onClose={() => setQrOpen(false)} token={state.token} people={state.participants} />
 
       <ActionBar>
         <div className="mb-3 flex items-center justify-between gap-3 text-sm">

@@ -32,7 +32,7 @@ function Note({ children, tone }: { children: React.ReactNode; tone: "ok" | "war
 export function GuestJoin({ initial }: { initial: BillState }) {
   const { data, mutate } = useSWR<BillState>(`/api/bills/${initial.token}`, fetcher, { fallbackData: initial, refreshInterval: 2000 });
   const state = data && "token" in data ? data : initial;
-  const [me, setMe] = useState<string | null>(null);
+  const [savedMe, setMe] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [upi, setUpi] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,6 +47,8 @@ export function GuestJoin({ initial }: { initial: BillState }) {
     if (saved) setMe(saved);
   }, [key]);
 
+  // If the host removed this person, show the join form again instead of a broken page.
+  const me = savedMe && state.participants.some((p) => p.id === savedMe) ? savedMe : null;
   const split = useMemo(() => computeSplit(state.bill, state.participants, state.claims, state.tip), [state]);
   const mine = split.people.find((p) => p.participantId === me);
   const payers = Object.keys(state.payers).length ? state.payers : { [state.participants[0].id]: split.grandTotal };

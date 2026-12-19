@@ -21,7 +21,8 @@ An equal split of the sample lunch (₹1,157) would make one friend quietly over
 - **Review:** every item, tax, service charge and discount is editable, with a live "adds up" check.
 - **People, payers and tip:** one or several payers; tip split equally or by what each person ate.
 - **Voice notes:** "I had the paneer tikka and half the garlic naan" / "maine aadha garlic naan aur aadhi biryani khayi". A rules parser handles English, Hinglish and Devanagari, fractions ("half", "aadha"), "shared with X" and bill abbreviations ("PNR TKKA" = paneer tikka). Only phrases it can't place go to one batched Haiku call. Browsers without speech recognition hide voice notes and say to use Chrome or Safari.
-- **Tap to claim** any item, and **join on your own phone** by scanning a QR code (guests need no account).
+- **Add people fast:** tap your friends or the group's members to add them, or show a QR code on the People step so everyone joins from their own phone (no account needed). People who join pop into the list live.
+- **Tap to claim** any item, or claim on your own phone after joining by QR.
 - **The split:** discounts are spread in proportion to what each person ordered, each tax only over the items it applies to (liquor VAT only on drinkers, GST only on food), then tip and round-off. Largest-remainder rounding makes the shares add up to the printed total exactly.
 - **Pay:** a UPI deep link and QR for every payment, GPay/PhonePe/Paytm buttons on iPhone, copy UPI ID, and a WhatsApp summary.
 
