@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import QRCode from "qrcode";
 import { Copy, HandCoins, Plus, UserPlus, X } from "lucide-react";
 import { addExpense, addMember, recordSettlement, type SplitMode } from "@/app/actions/groups";
@@ -52,6 +52,7 @@ function ExpenseForm({ groupId, meId, members, done }: { groupId: string; meId: 
   const [mode, setMode] = useState<SplitMode>("equal");
   const [incl, setIncl] = useState<string[]>(members.map((m) => m.id));
   const [values, setValues] = useState<Record<string, string>>({});
+  const [repeat, setRepeat] = useState<"none" | "weekly" | "monthly">("none");
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const total = toPaise(amount || "0");
@@ -62,7 +63,7 @@ function ExpenseForm({ groupId, meId, members, done }: { groupId: string; meId: 
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await addExpense({ groupId, description: desc, amount, paidBy, mode, members: incl, values });
+          const r = await addExpense({ groupId, description: desc, amount, paidBy, mode, members: incl, values, repeat });
           if (r.error) setErr(r.error);
           else done();
         });
@@ -101,6 +102,14 @@ function ExpenseForm({ groupId, meId, members, done }: { groupId: string; meId: 
           </div>
         );
       })}
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-muted">
+        Repeats
+        <select value={repeat} onChange={(e) => setRepeat(e.target.value as typeof repeat)} className="h-12 rounded-2xl border border-line bg-card px-3 text-[16px] text-ink">
+          <option value="none">Just once</option>
+          <option value="weekly">Every week</option>
+          <option value="monthly">Every month (rent, Wi-Fi, subscriptions)</option>
+        </select>
+      </label>
       {err && <p className="text-sm text-owe">{err}</p>}
       <Button size="lg" disabled={pending}>{pending ? "Saving…" : "Save expense"}</Button>
     </form>
@@ -150,6 +159,7 @@ function InviteForm({ groupId, invitePath, groupName }: { groupId: string; invit
         <Button disabled={pending}>Add</Button>
       </form>
       {err && <p className="text-sm text-owe">{err}</p>}
+      <ContactImport groupId={groupId} onError={setErr} />
       <p className="text-sm text-muted">Or share the invite link. People who join take over their name&apos;s balances.</p>
       <div className="flex gap-2">
         <a href={whatsappLink(`Join “${groupName}” on Go Dutch to split bills: ${url}`)} target="_blank" rel="noreferrer" className="inline-flex h-11 flex-1 items-center justify-center rounded-2xl bg-[#25D366] font-semibold text-white">WhatsApp</a>
@@ -159,5 +169,43 @@ function InviteForm({ groupId, invitePath, groupName }: { groupId: string; invit
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {qr && <img src={qr} alt="QR code to join the group" className="mx-auto w-56 rounded-xl bg-white p-2" />}
     </div>
+  );
+}
+
+/* Contact Picker API (Chrome on Android). Hidden where the browser doesn't support it. */
+function ContactImport({ groupId, onError }: { groupId: string; onError: (e: string | null) => void }) {
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOk("contacts" in navigator && "ContactsManager" in window);
+  }, []);
+  if (!ok) return null;
+  return (
+    <Button
+      variant="secondary"
+      disabled={busy}
+      onClick={async () => {
+        try {
+          setBusy(true);
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const picked: { name?: string[] }[] = await (navigator as any).contacts.select(["name", "tel"], { multiple: true });
+          for (const c of picked) {
+            const name = c.name?.[0]?.trim();
+            if (!name) continue;
+            const fd = new FormData();
+            fd.set("name", name.slice(0, 40));
+            const r = await addMember(groupId, fd);
+            if (r.error) onError(r.error);
+          }
+        } catch {
+          onError("Couldn't open your contacts.");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      Import from phone contacts
+    </Button>
   );
 }

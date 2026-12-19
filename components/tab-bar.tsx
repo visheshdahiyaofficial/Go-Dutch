@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Activity, CircleUser, ScanLine, User, Users } from "lucide-react";
 
 const tabs = [
@@ -11,8 +12,17 @@ const tabs = [
   { href: "/account", label: "Account", Icon: CircleUser },
 ];
 
-export function TabBar() {
+export function TabBar({ latest }: { latest: string | null }) {
   const path = usePathname();
+  const [unread, setUnread] = useState(false);
+  useEffect(() => {
+    const seen = localStorage.getItem("gd_seen_activity");
+    if (path.startsWith("/activity")) {
+      localStorage.setItem("gd_seen_activity", new Date().toISOString());
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setUnread(false);
+    } else setUnread(Boolean(latest && (!seen || latest > seen)));
+  }, [path, latest]);
   if (path.startsWith("/split/") && path !== "/split/new") return null;
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[480px] border-t border-line bg-card/95 backdrop-blur safe-bottom">
@@ -27,7 +37,10 @@ export function TabBar() {
                     <Icon size={26} />
                   </span>
                 ) : (
-                  <Icon size={22} />
+                  <span className="relative">
+                    <Icon size={22} />
+                    {href === "/activity" && unread && <span aria-label="New activity" className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-owe ring-2 ring-card" />}
+                  </span>
                 )}
                 {label}
               </Link>

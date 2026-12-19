@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { updateProfile } from "@/app/actions/groups";
 import { spentUsd, budgetUsd } from "@/lib/ai/budget";
@@ -27,6 +28,10 @@ export default async function Account() {
           <Input label="UPI ID" name="upiId" defaultValue={u.upiId ?? ""} placeholder="name@okaxis" autoCapitalize="none" />
           <Button variant="secondary">Save profile</Button>
         </form>
+        <div className="grid grid-cols-2 gap-2">
+          <Link href="/insights" className="rounded-3xl border border-line bg-card p-4 font-semibold">📊 Spending insights</Link>
+          <Link href="/receipts" className="rounded-3xl border border-line bg-card p-4 font-semibold">🧾 Receipt vault</Link>
+        </div>
         <section className="flex flex-col gap-2">
           <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-muted">Appearance</h2>
           <ThemeToggle />

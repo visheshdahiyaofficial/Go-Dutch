@@ -7,8 +7,8 @@ import { redirect } from "next/navigation";
 import { db, schema } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
-import { autoCategory } from "@/lib/categories";
-import { allocate, formatMoney, toPaise } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
+import { createGroupExpense, type ExpenseInput } from "@/lib/expenses";
 
 async function me() {
   const s = await getSession();
@@ -115,67 +115,34 @@ export async function joinGroup(inviteToken: string) {
 
 export type SplitMode = "equal" | "exact" | "percent" | "shares";
 
-/** Manual expense in a group: equal / exact amounts / percentages / shares. */
-export async function addExpense(input: {
-  groupId: string;
-  description: string;
-  amount: string;
-  paidBy: string; // member id
-  mode: SplitMode;
-  members: string[]; // member ids included
-  values: Record<string, string>; // per member: exact rupees, percent or shares
-}) {
+/** Manual expense in a group: equal / exact amounts / percentages / shares. Optionally repeats. */
+export async function addExpense(input: ExpenseInput & { repeat?: "none" | "weekly" | "monthly" }) {
   const { user: u } = await assertMember(input.groupId);
-  const amount = toPaise(input.amount);
-  if (!input.description.trim()) return { error: "Add a description." };
-  if (amount <= 0) return { error: "Enter an amount." };
-  const ids = input.members;
-  if (!ids.length) return { error: "Pick at least one person." };
-  let owed: number[];
-  if (input.mode === "equal") owed = allocate(amount, ids.map(() => 1));
-  else if (input.mode === "exact") {
-    owed = ids.map((id) => toPaise(input.values[id] ?? "0"));
-    const sum = owed.reduce((a, b) => a + b, 0);
-    if (sum !== amount) return { error: `Amounts add up to ${formatMoney(sum)}, not ${formatMoney(amount)}.` };
-  } else if (input.mode === "percent") {
-    const pcts = ids.map((id) => parseFloat(input.values[id] ?? "0") || 0);
-    const sum = pcts.reduce((a, b) => a + b, 0);
-    if (Math.abs(sum - 100) > 0.01) return { error: `Percentages add up to ${sum}%, not 100%.` };
-    owed = allocate(amount, pcts);
-  } else {
-    const sh = ids.map((id) => parseFloat(input.values[id] ?? "0") || 0);
-    if (sh.reduce((a, b) => a + b, 0) <= 0) return { error: "Give at least one person a share." };
-    owed = allocate(amount, sh);
-  }
-  const members = await db.select().from(schema.groupMembers).where(eq(schema.groupMembers.groupId, input.groupId));
-  const involved = new Set([...ids, input.paidBy]);
-  const expenseId = nanoid();
-  const description = input.description.trim().slice(0, 80);
-  await db.insert(schema.expenses).values({ id: expenseId, groupId: input.groupId, description, amount, category: autoCategory(description), splitMode: input.mode, createdBy: u.id });
-  const shares = members
-    .filter((m) => involved.has(m.id))
-    .map((m) => ({
+  const r = await createGroupExpense(input, { id: u.id, name: u.name });
+  if (r.error) return r;
+  if (input.repeat === "weekly" || input.repeat === "monthly") {
+    const next = new Date();
+    if (input.repeat === "weekly") next.setDate(next.getDate() + 7);
+    else next.setMonth(next.getMonth() + 1);
+    await db.insert(schema.recurringRules).values({
       id: nanoid(),
-      expenseId,
-      memberId: m.id,
-      userId: m.userId,
-      name: m.name,
-      paid: m.id === input.paidBy ? amount : 0,
-      owed: ids.includes(m.id) ? owed[ids.indexOf(m.id)] : 0,
-    }));
-  await db.insert(schema.expenseShares).values(shares);
-  await logActivity({
-    actorId: u.id,
-    actorName: u.name,
-    groupId: input.groupId,
-    expenseId,
-    kind: "expense_added",
-    summary: `added “${description}” (${formatMoney(amount)})`,
-    audience: members.map((m) => m.userId),
-    amounts: Object.fromEntries(shares.filter((s) => s.userId).map((s) => [s.userId!, s.paid - s.owed])),
-  });
+      groupId: input.groupId,
+      createdBy: u.id,
+      frequency: input.repeat,
+      template: { groupId: input.groupId, description: input.description, amount: input.amount, paidBy: input.paidBy, mode: input.mode, members: input.members, values: input.values },
+      nextRun: next,
+    });
+  }
   revalidatePath(`/groups/${input.groupId}`);
-  return { error: null, id: expenseId };
+  return r;
+}
+
+export async function stopRecurring(ruleId: string) {
+  const [rule] = await db.select().from(schema.recurringRules).where(eq(schema.recurringRules.id, ruleId)).limit(1);
+  if (!rule) return;
+  await assertMember(rule.groupId);
+  await db.update(schema.recurringRules).set({ active: false }).where(eq(schema.recurringRules.id, ruleId));
+  revalidatePath(`/groups/${rule.groupId}`);
 }
 
 /** Record a payment. Payments made to you are confirmed at once; others wait for the payee to confirm. */

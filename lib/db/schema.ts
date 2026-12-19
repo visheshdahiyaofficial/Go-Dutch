@@ -196,3 +196,15 @@ export const aiCache = pgTable(
   },
   (t) => [uniqueIndex("ai_cache_key").on(t.key)],
 );
+
+// ---------- Recurring expenses (run by the daily cron) ----------
+export const recurringRules = pgTable("recurring_rules", {
+  id: text().primaryKey(),
+  groupId: text().notNull().references(() => groups.id, { onDelete: "cascade" }),
+  createdBy: text().notNull().references(() => user.id),
+  frequency: text().notNull(), // weekly | monthly
+  template: jsonb().notNull(), // ExpenseInput
+  nextRun: timestamp({ withTimezone: true }).notNull(),
+  active: boolean().notNull().default(true),
+  createdAt: now(),
+});

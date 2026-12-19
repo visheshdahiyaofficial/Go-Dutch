@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "db:push": "drizzle-kit push --force"
+    "db:push": "drizzle-kit push --force",
+    "ai:usage": "node --env-file=.env.local scripts/ai-usage.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

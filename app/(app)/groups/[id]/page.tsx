@@ -12,6 +12,7 @@ import { categoryEmoji } from "@/lib/categories";
 import { whatsappLink } from "@/lib/upi";
 import { Avatar, Card, LinkButton, PageHeader } from "@/components/ui";
 import { GroupActions } from "@/components/group-actions";
+import { StopRecurring } from "@/components/stop-recurring";
 
 export default async function GroupPage({ params }: PageProps<"/groups/[id]">) {
   const { id } = await params;
@@ -34,6 +35,10 @@ export default async function GroupPage({ params }: PageProps<"/groups/[id]">) {
   const shares = expenses.length
     ? await db.select().from(schema.expenseShares).where(and(inArray(schema.expenseShares.expenseId, expenses.map((e) => e.id)), eq(schema.expenseShares.memberId, me.id)))
     : [];
+  const recurring = await db
+    .select()
+    .from(schema.recurringRules)
+    .where(and(eq(schema.recurringRules.groupId, id), eq(schema.recurringRules.active, true)));
   const myShare = new Map(shares.map((s) => [s.expenseId, s.paid - s.owed]));
   const nameOf = (mid: string) => members.find((m) => m.id === mid)?.name ?? "?";
   const myBal = bal.get(me.id) ?? 0;
@@ -86,6 +91,27 @@ export default async function GroupPage({ params }: PageProps<"/groups/[id]">) {
             );
           })}
         </section>
+
+        {recurring.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-muted">Repeating</h2>
+            {recurring.map((r) => {
+              const t = r.template as { description: string; amount: string };
+              return (
+                <Card key={r.id} className="flex items-center gap-3 !p-3">
+                  <span className="text-lg">🔁</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{t.description}</p>
+                    <p className="text-xs text-muted">
+                      {formatMoney(Math.round(parseFloat(t.amount) * 100))} {r.frequency === "weekly" ? "every week" : "every month"} · next {r.nextRun.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
+                    </p>
+                  </div>
+                  <StopRecurring id={r.id} />
+                </Card>
+              );
+            })}
+          </section>
+        )}
 
         <section className="flex flex-col gap-2">
           <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-muted">Members</h2>
