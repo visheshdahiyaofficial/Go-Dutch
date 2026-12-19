@@ -17,7 +17,7 @@ export default async function Friends() {
     ...users.map((f) => ({ key: f.id, name: f.name, handle: f.username, image: f.image, phone: f.phone, amount: pairs.find((p) => p.userId === f.id)?.amount ?? 0 })),
     ...pairs.filter((p) => !p.userId).map((p) => ({ key: p.key, name: p.name, handle: null as string | null, image: null as string | null, phone: null as string | null, amount: p.amount })),
   ].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
-  const invite = whatsappLink(`I'm splitting bills on Go Dutch — snap the bill, say what you had, pay by UPI. Join me: ${process.env.NEXT_PUBLIC_APP_URL ?? "https://go-dutch.vercel.app"}/signup`);
+  const invite = whatsappLink(`I'm splitting bills on Go Dutch — snap the bill, say what you had, pay by UPI. Join me: ${process.env.NEXT_PUBLIC_APP_URL ?? "https://go-dutch-beryl.vercel.app"}/signup`);
 
   return (
     <>

@@ -55,7 +55,7 @@ export function SplitFlow({
       {note && step === "items" && <p className="mx-4 mt-3 rounded-2xl bg-brand-soft p-3 text-sm text-brand-ink">{note}</p>}
       {step === "items" && <ItemsStep state={state} onSaved={(s) => { mutate(s, false); setStep("people"); }} />}
       {step === "people" && <PeopleStep state={state} onSaved={(s) => { mutate(s, false); setStep("claims"); }} />}
-      {step === "claims" && <ClaimsStep state={state} refresh={() => mutate()} onNext={() => setStep("result")} />}
+      {step === "claims" && <ClaimsStep state={state} refresh={() => mutate()} setLocal={(s) => mutate(s, { revalidate: false })} onNext={() => setStep("result")} />}
       {step === "result" && <ResultStep state={state} signedIn={signedIn} groups={groups} />}
     </div>
   );
@@ -345,7 +345,7 @@ function fractionLabel(f: number | null) {
   return `${Math.round(f * 100)}% `;
 }
 
-function ClaimsStep({ state, refresh, onNext }: { state: BillState; refresh: () => void; onNext: () => void }) {
+function ClaimsStep({ state, refresh, setLocal, onNext }: { state: BillState; refresh: () => void; setLocal: (s: BillState) => void; onNext: () => void }) {
   const speech = useSpeechSupported();
   const [active, setActive] = useState(state.participants[0]?.id);
   const [busy, setBusy] = useState(false);
@@ -420,7 +420,12 @@ function ClaimsStep({ state, refresh, onNext }: { state: BillState; refresh: () 
             key={it.id}
             onClick={async () => {
               if (navigator.vibrate) navigator.vibrate(15);
-              await toggleClaim(state.token, active!, it.id);
+              const who = active!;
+              const claims = mine
+                ? state.claims.filter((c) => !(c.participantId === who && c.itemId === it.id))
+                : [...state.claims, { participantId: who, itemId: it.id, fraction: null, by: who }];
+              setLocal({ ...state, claims }); // instant feedback; the server copy follows
+              await toggleClaim(state.token, who, it.id);
               refresh();
             }}
             className={`flex items-center gap-3 rounded-3xl border p-3 text-left transition-colors ${mine ? "border-brand bg-brand-soft" : "border-line bg-card"}`}
@@ -482,9 +487,10 @@ function ResultStep({ state, signedIn, groups }: { state: BillState; signedIn: b
   const transfers = simplifyDebts(net);
   const nameOf = (id: string) => state.participants.find((p) => p.id === id)?.name ?? "?";
   const upiOf = (id: string) => state.participants.find((p) => p.id === id)?.upiId ?? null;
+  // Who would quietly overpay if the bill were split equally?
   const worst = split.people
     .map((p, j) => ({ name: p.name, diff: eq[j] - p.total }))
-    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0];
+    .sort((a, b) => b.diff - a.diff)[0];
 
   const summary = useMemo(() => {
     const lines = [`🧾 ${state.bill.restaurant || "Bill"}: ${formatMoney(split.grandTotal)} — split with Go Dutch`];
@@ -514,9 +520,9 @@ function ResultStep({ state, signedIn, groups }: { state: BillState; signedIn: b
       <Card className="bg-deep text-white !border-deep">
         <p className="text-sm text-white/70">{state.bill.restaurant || "Bill"} · total</p>
         <p className="text-3xl font-extrabold tabular">{formatMoney(split.grandTotal)}</p>
-        {worst && Math.abs(worst.diff) >= 100 && (
+        {worst && worst.diff >= 100 && (
           <p className="mt-1 text-sm text-white/80">
-            An equal split would have cost {worst.name} {formatMoney(Math.abs(worst.diff))} {worst.diff < 0 ? "less" : "more"}.
+            An equal split would make {worst.name} overpay {formatMoney(worst.diff)}.
           </p>
         )}
       </Card>

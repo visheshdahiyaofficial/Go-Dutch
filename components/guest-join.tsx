@@ -91,7 +91,12 @@ export function GuestJoin({ initial }: { initial: BillState }) {
       {state.bill.items.map((it) => {
         const claimed = state.claims.some((c) => c.itemId === it.id && c.participantId === me);
         return (
-          <button key={it.id} onClick={async () => { await toggleClaim(state.token, me, it.id); mutate(); }} className={`flex items-center justify-between rounded-3xl border p-3 text-left ${claimed ? "border-brand bg-brand-soft" : "border-line bg-card"}`}>
+          <button key={it.id} onClick={async () => {
+            const claims = claimed ? state.claims.filter((c) => !(c.participantId === me && c.itemId === it.id)) : [...state.claims, { participantId: me, itemId: it.id, fraction: null, by: me }];
+            mutate({ ...state, claims }, { revalidate: false });
+            await toggleClaim(state.token, me, it.id);
+            mutate();
+          }} className={`flex items-center justify-between rounded-3xl border p-3 text-left ${claimed ? "border-brand bg-brand-soft" : "border-line bg-card"}`}>
             <span className="font-semibold">{it.name}</span>
             <span className="tabular">{formatMoney(it.amount)}</span>
           </button>
