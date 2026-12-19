@@ -5,7 +5,7 @@ import { nanoid } from "nanoid";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, schema } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getSession, refreshSessionCache } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { formatMoney } from "@/lib/money";
 import { createGroupExpense, type ExpenseInput } from "@/lib/expenses";
@@ -258,6 +258,7 @@ export async function updateProfile(form: FormData) {
   const upiId = String(form.get("upiId") ?? "").trim().slice(0, 80) || null;
   const name = String(form.get("name") ?? "").trim().slice(0, 60) || u.name;
   await db.update(schema.user).set({ phone, upiId, name, updatedAt: new Date() }).where(eq(schema.user.id, u.id));
+  await refreshSessionCache();
   await db.update(schema.groupMembers).set({ upiId, name }).where(eq(schema.groupMembers.userId, u.id));
   revalidatePath("/account");
 }
@@ -272,6 +273,7 @@ export async function setUsername(form: FormData) {
   const upiId = String(form.get("upiId") ?? "").trim().slice(0, 80) || null;
   await db.update(schema.user).set({ username, displayUsername: username, phone, upiId, updatedAt: new Date() }).where(eq(schema.user.id, u.id));
   await db.update(schema.groupMembers).set({ upiId }).where(eq(schema.groupMembers.userId, u.id));
+  await refreshSessionCache();
   return { error: null };
 }
 

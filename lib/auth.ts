@@ -35,3 +35,10 @@ export type Session = typeof auth.$Infer.Session;
 export async function getSession() {
   return auth.api.getSession({ headers: await headers() });
 }
+
+/** Drop Better Auth's cached session cookie so the next request reads the updated user from the database. */
+export async function refreshSessionCache() {
+  const { cookies } = await import("next/headers");
+  const jar = await cookies();
+  for (const c of jar.getAll()) if (c.name.endsWith("session_data")) jar.delete(c.name);
+}

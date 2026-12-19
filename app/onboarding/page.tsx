@@ -10,7 +10,7 @@ export default async function Onboarding({ searchParams }: PageProps<"/onboardin
   const u = s.user as AppUser;
   const sp = await searchParams;
   const next = typeof sp.next === "string" && sp.next.startsWith("/") ? sp.next : "/groups";
-  if (u.username && u.upiId) redirect(next);
+  if (u.username) redirect(next); // UPI ID is optional, so never loop on it
   const suggested = u.username ?? u.email.split("@")[0].toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 20);
   return (
     <>

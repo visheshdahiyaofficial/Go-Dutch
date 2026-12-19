@@ -1,11 +1,9 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { setUsername } from "@/app/actions/groups";
 import { Button, Input } from "./ui";
 
 export function OnboardingForm({ next, username, phone, upiId }: { next: string; username: string; phone: string; upiId: string }) {
-  const router = useRouter();
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -15,8 +13,8 @@ export function OnboardingForm({ next, username, phone, upiId }: { next: string;
         const r = await setUsername(fd);
         setBusy(false);
         if (r.error) return setErr(r.error);
-        router.push(next);
-        router.refresh();
+        // Full navigation so the server reads the fresh session.
+        window.location.assign(next);
       }}
       className="flex flex-col gap-3"
     >
