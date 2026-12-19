@@ -591,7 +591,7 @@ function Row({ l, r }: { l: string; r: number }) {
   );
 }
 
-export function PayCard({ from, to, upi, amount, note }: { from: string; to: string; upi: string | null; amount: number; note: string }) {
+export function PayCard({ from, to, upi, amount, note, missingHint }: { from: string; to: string; upi: string | null; amount: number; note: string; missingHint?: string }) {
   const [qr, setQr] = useState<string | null>(null);
   const link = upi ? upiLink({ pa: upi, pn: to, amount, note }) : null;
   const [isIOS, setIOS] = useState(false);
@@ -603,7 +603,7 @@ export function PayCard({ from, to, upi, amount, note }: { from: string; to: str
     <Card className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <span className="font-semibold">{from}</span>
-        <span className="text-muted">pays</span>
+        <span className="text-muted">→</span>
         <span className="font-semibold">{to}</span>
         <span className="ml-auto text-lg font-extrabold tabular">{formatMoney(amount)}</span>
       </div>
@@ -623,7 +623,7 @@ export function PayCard({ from, to, upi, amount, note }: { from: string; to: str
           {qr && <img src={qr} alt={`UPI QR code to pay ${to}`} className="mx-auto w-56 rounded-xl bg-white p-2" />}
         </>
       ) : (
-        <p className="text-sm text-muted">Add {to}&apos;s UPI ID in step 2 to get a pay link.</p>
+        <p className="text-sm text-muted">{missingHint ?? `Add ${to}'s UPI ID in step 2 to get a pay link.`}</p>
       )}
     </Card>
   );

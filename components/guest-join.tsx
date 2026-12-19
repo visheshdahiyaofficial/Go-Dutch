@@ -109,9 +109,16 @@ export function GuestJoin({ initial }: { initial: BillState }) {
           <p className="text-xs text-white/70">Includes your part of taxes, service charge and discounts. Updates as others add their notes.</p>
         </Card>
       )}
-      {myTransfers.map((t) => (
-        <PayCard key={t.to} from="You" to={person(t.to)?.name ?? "?"} upi={person(t.to)?.upiId ?? null} amount={t.amount} note={state.bill.restaurant || "Go Dutch"} />
-      ))}
+      {split.unclaimedItemIds.length > 0 && (
+        <p className="rounded-2xl bg-brand-soft p-3 text-sm text-brand-ink">Items nobody has claimed yet are shared by everyone for now, so your share will drop as others add theirs.</p>
+      )}
+      {myTransfers.map((t) => {
+        const payee = person(t.to);
+        const name = !payee || payee.name === "You" ? "the bill payer" : payee.name;
+        return (
+          <PayCard key={t.to} from="You" to={name} upi={payee?.upiId ?? null} amount={t.amount} note={state.bill.restaurant || "Go Dutch"} missingHint={`Ask ${name} for their UPI ID, or pay them in cash.`} />
+        );
+      })}
     </div>
   );
 }
