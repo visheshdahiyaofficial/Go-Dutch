@@ -82,11 +82,13 @@ export function GuestJoin({ initial }: { initial: BillState }) {
           <p className="mt-6 font-mono text-xs font-medium uppercase tracking-[0.14em] text-muted">{state.bill.restaurant || "A shared bill"}</p>
           <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.03em]">Join the split</h1>
           <p className="mt-1.5 text-muted">Say what you had and get your exact share, taxes included. No account needed.</p>
-          <div className="mt-6 flex -space-x-2">
-            {state.participants.slice(0, 6).map((p) => (
-              <Avatar key={p.id} name={p.name} size={32} className="ring-2 ring-bg" />
-            ))}
-            <span className="ml-4 self-center pl-2 text-sm text-muted">{state.participants.length} already here</span>
+          <div className="mt-6 flex items-center gap-3">
+            <span className="flex -space-x-2">
+              {state.participants.slice(0, 6).map((p) => (
+                <Avatar key={p.id} name={p.name} size={32} className="ring-2 ring-bg" />
+              ))}
+            </span>
+            <span className="text-sm text-muted">{state.participants.length} already here</span>
           </div>
           <form
             className="mt-8 flex flex-col gap-4"
