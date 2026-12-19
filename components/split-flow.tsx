@@ -474,7 +474,7 @@ function PeopleStep({ state, onSaved }: { state: BillState; onSaved: (s: BillSta
                       <input value={p.name} aria-label="Name" onChange={(e) => setPeople(people.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)))} className="field-quiet -ml-2 w-full px-2 py-0.5 font-medium" />
                       <input
                         value={p.upiId ?? ""}
-                        aria-label={`${p.name}'s UPI ID`}
+                        aria-label={p.name === "You" ? "Your UPI ID" : `${p.name}'s UPI ID`}
                         onChange={(e) => setPeople(people.map((x) => (x.id === p.id ? { ...x, upiId: e.target.value } : x)))}
                         placeholder="UPI ID, to receive money"
                         autoCapitalize="none"
@@ -636,6 +636,7 @@ function ClaimsStep({ state, refresh, setLocal, onNext }: { state: BillState; re
   const split = useMemo(() => computeSplit(state.bill, state.participants, state.claims, state.tip), [state]);
   const unclaimed = state.bill.items.filter((i) => !state.claims.some((c) => c.itemId === i.id));
   const activeShare = split.people.find((p) => p.participantId === activePerson?.id)?.total ?? 0;
+  const isYou = activePerson?.name === "You";
 
   const onVoice = useCallback(
     async (text: string) => {
@@ -696,7 +697,13 @@ function ClaimsStep({ state, refresh, setLocal, onNext }: { state: BillState; re
         {speech === true && (
           <Card className="flex flex-col items-center gap-3 px-4 pb-5 pt-5">
             <p className="text-sm text-muted">
-              Pass the phone to <span className="font-semibold text-ink">{activePerson?.name}</span>
+              {isYou ? (
+                "Your turn: say what you had"
+              ) : (
+                <>
+                  Pass the phone to <span className="font-semibold text-ink">{activePerson?.name}</span>
+                </>
+              )}
             </p>
             <VoiceNote key={activePerson?.id} onDone={onVoice} busy={busy} />
             {state.transcripts[activePerson?.id ?? ""] && !busy && <p className="max-w-sm text-center text-xs text-muted">Last note: “{state.transcripts[activePerson!.id]}”</p>}
@@ -720,7 +727,7 @@ function ClaimsStep({ state, refresh, setLocal, onNext }: { state: BillState; re
               </button>
             }
           >
-            Tap what {activePerson?.name} had
+            Tap what {isYou ? "you" : activePerson?.name} had
           </SectionTitle>
           <List>
             {state.bill.items.map((it) => {
@@ -813,7 +820,7 @@ function ClaimsStep({ state, refresh, setLocal, onNext }: { state: BillState; re
         <div className="mb-3 flex items-center justify-between gap-3 text-sm">
           <span className="flex min-w-0 items-center gap-2">
             {activePerson && <Avatar name={activePerson.name} size={22} />}
-            <span className="truncate text-muted">{activePerson?.name}&apos;s share so far</span>
+            <span className="truncate text-muted">{isYou ? "Your" : `${activePerson?.name}'s`} share so far</span>
           </span>
           <AnimatedMoney value={activeShare} className="shrink-0 text-base font-semibold" />
         </div>
@@ -910,7 +917,7 @@ function ResultStep({ state, signedIn, groups }: { state: BillState; signedIn: b
             <AnimatedMoney value={split.grandTotal} countUp className="block text-[40px] font-semibold leading-none tracking-[-0.035em]" />
             {worst && worst.diff >= 100 && (
               <p className="mt-3 text-sm leading-snug text-muted">
-                An equal split would make <span className="font-semibold text-ink">{worst.name}</span> overpay <span className="font-semibold text-owe">{formatMoney(worst.diff)}</span>.
+                An equal split would make <span className="font-semibold text-ink">{worst.name === "You" ? "you" : worst.name}</span> overpay <span className="font-semibold text-owe">{formatMoney(worst.diff)}</span>.
               </p>
             )}
             <Dashed />
@@ -1047,7 +1054,7 @@ export function PayCard({ from, to, upi, amount, note, missingHint }: { from: st
           <Avatar name={to} size={30} className="-ml-2 ring-2 ring-card" />
         </span>
         <p className="min-w-0 flex-1 truncate text-sm">
-          <span className="font-semibold">{from}</span> <span className="text-muted">pays</span> <span className="font-semibold">{to}</span>
+          <span className="font-semibold">{from}</span> <span className="text-muted">{from === "You" ? "pay" : "pays"}</span> <span className="font-semibold">{to === "You" ? "you" : to}</span>
         </p>
         <span className="money shrink-0 text-lg font-semibold">{formatMoney(amount)}</span>
       </div>
@@ -1083,11 +1090,11 @@ export function PayCard({ from, to, upi, amount, note, missingHint }: { from: st
           </button>
           <Collapse open={showQr && Boolean(qr)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {qr && <img src={qr} alt={`UPI QR code to pay ${to}`} className="mx-auto mt-1 w-56 rounded-2xl bg-white p-3 shadow-card" />}
+            {qr && <img src={qr} alt={`UPI QR code to pay ${to === "You" ? "you" : to}`} className="mx-auto mt-1 w-56 rounded-2xl bg-white p-3 shadow-card" />}
           </Collapse>
         </>
       ) : (
-        <p className="text-sm text-muted">{missingHint ?? `Add ${to}'s UPI ID in the People step to get a pay link.`}</p>
+        <p className="text-sm text-muted">{missingHint ?? (to === "You" ? "Add your UPI ID in the People step to get a pay link." : `Add ${to}'s UPI ID in the People step to get a pay link.`)}</p>
       )}
     </Card>
   );

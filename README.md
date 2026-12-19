@@ -37,6 +37,16 @@ An equal split of the sample lunch (₹1,157) would make one friend quietly over
 - Username + password sign-up and Google sign-in, profile with phone and UPI ID.
 - Installable PWA, phone-first layout, dark mode.
 
+## Design
+
+A "receipt and stamp" look: warm paper neutrals, one Dutch-orange accent, green for money coming to you and rose for money you owe, Geist for text and Geist Mono for every amount (tabular figures, so totals don't jitter).
+
+- **Motion that shows cause and effect, and can be interrupted:** spring animations (Motion) retarget mid-flight instead of queueing. Claims pop onto items, amounts roll to their new value, the step bar fills, the active person and payer get a sliding ring, the reconcile badge swaps when the bill adds up, and the finished split gets a stamp.
+- **Sheets you can throw away:** add expense, settle up, invite and the join QR open as bottom sheets you can drag down, tap outside or close with Esc.
+- **Every state designed:** skeletons while loading, empty states that say what to do next, inline errors with a way to recover, toasts for success, an inline two-step delete instead of a browser dialog, a route error screen and a 404.
+- **Phone first, not phone only:** a bottom tab bar with a raised Scan key on phones; a side rail with a Scan button and a wider column on desktop; a full-width landing page with a live demo of the split.
+- **Accessible:** visible focus rings, labelled controls, `aria-live` for voice results, 44 px+ tap targets, and `prefers-reduced-motion` turns the movement off.
+
 ## Keeping the AI bill tiny
 
 The $2 API key has to last for many evaluations, so the code does the work and the AI is a fallback:
@@ -53,7 +63,7 @@ Measured with Claude Haiku 5.5 ($0.10 / $0.50 per million tokens): **$0.0004 per
 
 ## Stack
 
-Next.js 16 (App Router, Server Actions) on Vercel · Neon Postgres + Drizzle ORM · Better Auth (username plugin + Google) · Tailwind CSS v4 · Tesseract.js · Web Speech API · `@anthropic-ai/sdk` with structured outputs · Vitest.
+Next.js 16 (App Router, Server Actions) on Vercel · Neon Postgres + Drizzle ORM · Better Auth (username plugin + Google) · Tailwind CSS v4 · Motion · Tesseract.js · Web Speech API · `@anthropic-ai/sdk` with structured outputs · Vitest.
 
 Architecture: see the slide deck made before building (system overview, bill and voice pipelines, split engine, data model, AI budget).
 
@@ -67,7 +77,7 @@ npm install
 #   optional ANTHROPIC_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CRON_SECRET, AI_MODE=mock
 npm run db:push     # create tables
 npm run dev
-npm test            # split engine, bill parser, voice parser
+npm test            # split engine, bill parser, voice parser, landing demo totals
 ```
 
 ## Not built yet
@@ -81,4 +91,5 @@ Web push notifications, trip mode with multiple currencies, and an edit history 
 - `lib/claims/parse.ts` — voice note → item claims (English / Hindi rules)
 - `lib/ai/` — Haiku fallbacks, budget guard and cache
 - `components/split-flow.tsx` — the scan → people → who had what → pay flow
+- `components/motion.tsx`, `components/ui.tsx`, `app/globals.css` — the design system: tokens, buttons, sheets, segmented controls, rolling amounts, stamp
 - `app/actions/` — server actions for bills, groups, expenses and settlements
