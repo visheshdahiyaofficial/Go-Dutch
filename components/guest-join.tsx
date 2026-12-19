@@ -45,7 +45,7 @@ export function GuestJoin({ initial }: { initial: BillState }) {
       setBusy(true);
       try {
         const r = await addVoiceNote(state.token, me, text);
-        setMsg(r.unresolved.length ? `Couldn't place “${r.unresolved.join("”, “")}”. Tap your items below.` : `Got it: ${r.matched.map((m) => m.name).join(", ") || "nothing matched"}`);
+        setMsg(r.unresolved.length ? `Couldn't place “${r.unresolved.join("”, “")}”. Tap your items below.` : `Got it: ${r.matched.map((m) => `${m.fraction != null && m.fraction < 0.999 ? `${Math.round(m.fraction * 100)}% of ` : ""}${m.name}`).join(", ") || "nothing matched"}`);
         mutate();
       } finally {
         setBusy(false);

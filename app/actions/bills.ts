@@ -148,10 +148,14 @@ export async function addVoiceNote(token: string, participantId: string, transcr
       aiNote = e instanceof BudgetError ? e.message : "Couldn't reach the AI. Tap the items instead.";
     }
   }
-  const tagged: TaggedClaim[] = claims.map((c) => ({ ...c, by: participantId }));
+  const tagged: TaggedClaim[] = claims.map((c) => ({ ...c, by: participantId, src: "voice" as const }));
   // Re-read to avoid clobbering concurrent guests.
   const fresh = await load(token);
-  const kept = (fresh.claims as TaggedClaim[]).filter((c) => c.by !== participantId);
+  const voiced = new Set(tagged.map((c) => `${c.participantId}:${c.itemId}`));
+  // Replace this person's earlier voice claims; keep their taps unless the new note covers the same item.
+  const kept = (fresh.claims as TaggedClaim[]).filter(
+    (c) => !(c.by === participantId && (c.src === "voice" || voiced.has(`${c.participantId}:${c.itemId}`))),
+  );
   await db
     .update(schema.bills)
     .set({
@@ -175,7 +179,7 @@ export async function toggleClaim(token: string, participantId: string, itemId: 
   const has = claims.some((c) => c.participantId === participantId && c.itemId === itemId);
   const next = has
     ? claims.filter((c) => !(c.participantId === participantId && c.itemId === itemId))
-    : [...claims, { participantId, itemId, fraction: null, by: participantId }];
+    : [...claims, { participantId, itemId, fraction: null, by: participantId, src: "tap" as const }];
   await db.update(schema.bills).set({ claims: next, updatedAt: new Date() }).where(eq(schema.bills.id, row.id));
   return { ok: true };
 }

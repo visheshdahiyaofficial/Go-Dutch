@@ -8,7 +8,8 @@ export interface BillParticipant {
   guest?: boolean;
 }
 
-export type TaggedClaim = Claim & { by: string };
+/** by = who made the claim; src tells voice-note claims (replaced by the next note) from taps. */
+export type TaggedClaim = Claim & { by: string; src?: "voice" | "tap" };
 
 export interface BillState {
   id: string;
